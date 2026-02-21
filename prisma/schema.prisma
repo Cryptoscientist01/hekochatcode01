@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanTier {
+  FREE
+  PREMIUM
+}
+
+enum SubscriptionStatus {
+  INACTIVE
+  ACTIVE
+  CANCELLED
+  PAST_DUE
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  passwordHash      String
+  name              String?
+  avatarUrl         String?
+  role              Role           @default(USER)
+  isBanned          Boolean        @default(false)
+  dailyMessageCount Int            @default(0)
+  messageCountReset DateTime       @default(now())
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  companions        Companion[]
+  messages          Message[]
+  memories          Memory[]
+  subscriptions     Subscription[]
+  imageGenerations  ImageGeneration[]
+  voiceMessages     VoiceMessage[]
+}
+
+model Companion {
+  id              String            @id @default(cuid())
+  userId          String
+  name            String
+  avatarUrl       String?
+  voice           String
+  tone            String
+  backstory       String
+  personalityJson Json
+  systemPrompt    String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages        Message[]
+  memories        Memory[]
+  imageGenerations ImageGeneration[]
+  voiceMessages   VoiceMessage[]
+}
+
+model Message {
+  id            String    @id @default(cuid())
+  userId        String
+  companionId   String
+  role          String
+  content       String
+  tokens        Int?
+  audioUrl      String?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companion     Companion @relation(fields: [companionId], references: [id], onDelete: Cascade)
+
+  @@index([userId, companionId, createdAt])
+}
+
+model Memory {
+  id            String    @id @default(cuid())
+  userId        String
+  companionId   String
+  summary       String
+  embedding     Json?
+  relevanceScore Float?
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companion     Companion @relation(fields: [companionId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  userId            String
+  plan              PlanTier
+  status            SubscriptionStatus @default(INACTIVE)
+  paystackCustomerCode String?
+  paystackSubscriptionCode String?
+  paystackReference String?            @unique
+  currentPeriodEnd  DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ImageGeneration {
+  id            String    @id @default(cuid())
+  userId        String
+  companionId   String
+  prompt        String
+  imageUrl      String
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companion     Companion @relation(fields: [companionId], references: [id], onDelete: Cascade)
+}
+
+model VoiceMessage {
+  id            String    @id @default(cuid())
+  userId        String
+  companionId   String
+  text          String
+  voice         String
+  audioUrl      String
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companion     Companion @relation(fields: [companionId], references: [id], onDelete: Cascade)
+}
